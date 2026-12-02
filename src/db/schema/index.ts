@@ -1,6 +1,8 @@
-// Export every table here. Drizzle Kit, the shared pool, and Better Auth use this entrypoint.
-export * from "./user";
-export * from "./session";
-export * from "./account";
-export * from "./verification";
-export * from "./notes";
+export * from "./users";
+export * from "./kategori";
+export * from "./alat";
+export * from "./alat_unit_barcode";
+export * from "./peminjaman";
+export * from "./peminjaman_unit";
+export * from "./pengembalian";
+export * from "./log_aktivitas";

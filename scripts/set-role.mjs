@@ -3,9 +3,9 @@
 // never sets a role, so promoting the first admin happens here.
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { Pool } from "pg";
+import { createPool } from "mysql2/promise";
 import { loadEnvironment, root } from "./lib.mjs";
-import { databaseUrl, databaseError } from "./postgres.mjs";
+import { databaseUrl, databaseError } from "./mysql.mjs";
 
 const [email, role] = process.argv.slice(2);
 if (!email || !role) {
@@ -37,29 +37,27 @@ if (unknown.length)
   );
 
 await loadEnvironment();
-const pool = new Pool({
-  connectionString: databaseUrl(),
-  max: 1,
-  connectionTimeoutMillis: 5000,
-});
-pool.on("error", () => {});
+const pool = createPool({ uri: databaseUrl(), connectionLimit: 1, connectTimeout: 5000 });
 try {
-  const { rows } = await pool.query(
-    'UPDATE "user" SET role = $1, updated_at = now() WHERE lower(email) = lower($2) RETURNING email, role',
+  const [result] = await pool.execute(
+    "UPDATE `user` SET role = ?, updated_at = CURRENT_TIMESTAMP(3) WHERE lower(email) = lower(?)",
     [role || null, email],
   );
-  if (!rows.length) {
+  if (!result.affectedRows) {
     console.error(`No account found for ${email}. Sign up first, then retry.`);
     process.exitCode = 1;
   } else {
-    console.log(
-      `${rows[0].email} now has role: ${rows[0].role ?? "(default)"}`,
+    const [rows] = await pool.execute(
+      "SELECT email, role FROM `user` WHERE lower(email) = lower(?) LIMIT 1",
+      [email],
     );
+    const row = rows[0];
+    console.log(`${row.email} now has role: ${row.role ?? "(default)"}`);
     console.log("Sign out and back in, or reload, to pick up the new access.");
   }
 } catch (error) {
   console.error(databaseError(error));
   process.exitCode = 1;
 } finally {
-  await pool.end();
+  await pool.end().catch(() => {});
 }

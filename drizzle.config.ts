@@ -6,7 +6,7 @@ loadEnvConfig(process.cwd(), process.env.NODE_ENV !== "production");
 export default defineConfig({
   schema: "./src/db/schema/index.ts",
   out: "./drizzle",
-  dialect: "postgresql",
+  dialect: "mysql",
   dbCredentials: {
     url: process.env.MIGRATION_DATABASE_URL || process.env.DATABASE_URL || "",
   },

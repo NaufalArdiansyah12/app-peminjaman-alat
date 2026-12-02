@@ -1,10 +1,9 @@
-import { createServer } from "node:net";
 import { spawnSync } from "node:child_process";
 import { existsSync, writeFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { localDatabaseUrl, databaseUrl } from "./postgres.mjs";
+import { localDatabaseUrl, databaseUrl } from "./mysql.mjs";
 
 export const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -37,41 +36,29 @@ export async function loadEnvironment(cwd = root) {
   nextEnv.loadEnvConfig(cwd, process.env.NODE_ENV !== "production");
 }
 
-export function availablePostgresPort() {
-  return new Promise((accept, reject) => {
-    const server = createServer();
-    server.unref();
-    server.once("error", reject);
-    server.listen({ host: "127.0.0.1", port: 0 }, () => {
-      const selected = server.address().port;
-      server.close(() => accept(selected));
-    });
-  });
-}
-
 export async function prepareEnvironment(cwd = root) {
   await loadEnvironment(cwd);
   const additions = {};
   if (!process.env.BETTER_AUTH_SECRET)
     additions.BETTER_AUTH_SECRET = randomBytes(32).toString("hex");
   if (!process.env.DATABASE_URL) {
+    // Local MySQL defaults. Override via .env.local if your server differs.
     const local = {
-      POSTGRES_USER: process.env.POSTGRES_USER || "starter",
-      POSTGRES_PASSWORD:
-        process.env.POSTGRES_PASSWORD || randomBytes(24).toString("hex"),
-      POSTGRES_DB: process.env.POSTGRES_DB || "starter",
-      POSTGRES_PORT:
-        process.env.POSTGRES_PORT || String(await availablePostgresPort()),
-      COMPOSE_PROJECT_NAME:
-        process.env.COMPOSE_PROJECT_NAME ||
-        `ngodingpakeai-pg-${randomBytes(6).toString("hex")}`,
+      MYSQL_HOST: process.env.MYSQL_HOST || "127.0.0.1",
+      MYSQL_PORT: process.env.MYSQL_PORT || "3306",
+      MYSQL_USER: process.env.MYSQL_USER || "root",
+      MYSQL_PASSWORD:
+        process.env.MYSQL_PASSWORD ??
+        process.env.MYSQL_PASS ??
+        "",
+      MYSQL_DB: process.env.MYSQL_DB || "db_peminjaman_alat_starter",
     };
     if (
-      !/^\d+$/.test(local.POSTGRES_PORT) ||
-      Number(local.POSTGRES_PORT) < 1 ||
-      Number(local.POSTGRES_PORT) > 65535
+      !/^\d+$/.test(local.MYSQL_PORT) ||
+      Number(local.MYSQL_PORT) < 1 ||
+      Number(local.MYSQL_PORT) > 65535
     )
-      throw new Error("POSTGRES_PORT must be between 1 and 65535.");
+      throw new Error("MYSQL_PORT must be between 1 and 65535.");
     for (const [key, value] of Object.entries(local))
       if (!process.env[key]) additions[key] = value;
     additions.DATABASE_URL = localDatabaseUrl(local);

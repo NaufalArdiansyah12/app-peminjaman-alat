@@ -1,70 +1,46 @@
-import { spawnSync } from "node:child_process";
+import { createPool } from "mysql2/promise";
 import {
-  root,
   loadEnvironment,
   prepareEnvironment,
   assertNode,
 } from "./lib.mjs";
-import { databaseUrl, managesLocalDatabase } from "./postgres.mjs";
+import { databaseUrl, databaseError, managesLocalDatabase } from "./mysql.mjs";
 
 try {
   assertNode();
   const action = process.argv[2];
-  const commands = {
-    up: ["up", "-d", "--wait", "--wait-timeout", "60", "postgres"],
-    down: ["down"],
-    status: ["ps", "--all", "postgres"],
-    logs: ["logs", "--no-color", "--tail", "80", "postgres"],
-  };
-  if (!Object.hasOwn(commands, action))
+  if (!["up", "down", "status", "logs"].includes(action))
     throw new Error("Use npm run db:up, db:down, db:status, or db:logs.");
 
   // db:up also works before first setup when dependencies are installed.
   if (action === "up") await prepareEnvironment();
   else await loadEnvironment();
-  databaseUrl();
+  const url = databaseUrl();
 
-  if (!managesLocalDatabase()) {
-    if (action !== "up")
-      throw new Error(
-        "This connection is not managed by this starter. Use npm run doctor to check it; container commands only manage this copy's local database.",
-      );
+  if (action === "down") {
     console.log(
-      "Using your supplied PostgreSQL connection; Docker is not required.",
+      "This starter uses your own MySQL server, so there is no container to stop. Stop it from your system (for example the XAMPP panel) if you need to.",
     );
-  } else {
-    const compose = spawnSync("docker", ["compose", "version"], {
-      stdio: "ignore",
-      timeout: 10000,
-    });
-    if (compose.error || compose.status !== 0)
-      throw new Error(
-        "Docker with Compose v2 is required. Install Docker Desktop (or Docker Engine with the Compose plugin), start it, then retry this command.",
+    process.exit(0);
+  }
+
+  const pool = createPool({ uri: url, connectionLimit: 1, connectTimeout: 5000 });
+  try {
+    const [[row]] = await pool.query("SELECT DATABASE() AS db, VERSION() AS v");
+    if (action === "status")
+      console.log(`Connected to MySQL ${row.v} (database: ${row.db}).`);
+    else if (action === "up")
+      console.log(`MySQL is reachable (database: ${row.db}).`);
+    else if (action === "logs")
+      console.log(
+        managesLocalDatabase()
+          ? "Logs come from your own MySQL server; check its log file or service manager."
+          : "Logs come from your MySQL server; check its log file.",
       );
-    const daemon = spawnSync("docker", ["info"], {
-      stdio: "ignore",
-      timeout: 10000,
-    });
-    if (daemon.error || daemon.status !== 0)
-      throw new Error(
-        "Docker is installed but its engine is not reachable. Start Docker Desktop or your Docker daemon and check this terminal's Docker access, then retry. Existing settings and data are kept.",
-      );
-    const result = spawnSync(
-      "docker",
-      [
-        "compose",
-        "--project-name",
-        process.env.COMPOSE_PROJECT_NAME,
-        "-f",
-        "compose.dev.yaml",
-        ...commands[action],
-      ],
-      { cwd: root, env: process.env, stdio: "inherit" },
-    );
-    if (result.error || result.status !== 0)
-      throw new Error(
-        "Database command failed. Check npm run db:status and npm run db:logs, and check POSTGRES_PORT for a port conflict. Existing data is kept.",
-      );
+  } catch (error) {
+    throw new Error(databaseError(error));
+  } finally {
+    await pool.end().catch(() => {});
   }
 } catch (error) {
   console.error(error.message);

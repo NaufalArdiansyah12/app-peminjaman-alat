@@ -1,9 +1,12 @@
-import starter from "../../starter.config.json";
-
-// Change these values to give every page your app's name and description.
 export const siteConfig = {
-  id: starter.id,
-  name: starter.name,
-  description: starter.description,
-  homePath: "/app",
+  id: "sterida-inv",
+  name: "Peminjaman Alat Sterida",
+  fullName: "Aplikasi Peminjaman Alat Sterida",
+  institution: "SMK PGRI 2 Ponorogo",
+  description:
+    "Sistem terintegrasi inventaris, peminjaman, pengembalian, dan denda peralatan Sterida.",
+  homePath: "/login",
+  // Feature flags: panel Petugas & Peminjam aktif
+  enablePetugasPanel: true,
+  enablePeminjamPanel: true,
 } as const;

@@ -1,14 +1,14 @@
 # Build on this starter
 
-This is the **PostgreSQL base** of the ngodingpakeai starter family. Help beginners turn a plain-language idea into a working app. Keep explanations short, explain decisions in familiar words, and implement the smallest useful feature end to end. Ask only about product decisions that materially change the work.
+This is the **MySQL base** of the ngodingpakeai starter family. Help beginners turn a plain-language idea into a working app. Keep explanations short, explain decisions in familiar words, and implement the smallest useful feature end to end. Ask only about product decisions that materially change the work.
 
 ## First prompt: set up, then build
 
 A request to build or run an app includes preparing its local development environment. Do this on the first feature prompt even if the user never asks about a database. For read-only questions or reviews, do not start services unnecessarily.
 
 1. Read `README.md`, `package.json`, and `.agents/skills/starter-setup/SKILL.md`.
-2. If dependencies are missing, run `npm run setup`. If installed, run `npm run predev` and `npm run doctor`. These commands preserve existing settings and data, prepare missing secrets, start managed PostgreSQL, wait for health, and apply committed migrations. Fix a reported setup problem before relying on database behavior.
-3. Use the local Docker database by default when no `DATABASE_URL` is supplied. Do not ask beginners to choose a database provider, generate passwords, copy environment files, or create tables. If an existing Docker installation is stopped, start it when permitted. If a prerequisite needs user action, explain the exact action and continue work that does not depend on it.
+2. If dependencies are missing, run `npm run setup`. If installed, run `npm run predev` and `npm run doctor`. These commands preserve existing settings and data, prepare missing secrets, check the local MySQL server, create the database if needed, and apply committed migrations. Fix a reported setup problem before relying on database behavior.
+3. Use the local MySQL server by default when no `DATABASE_URL` is supplied. Do not ask beginners to choose a database provider, generate passwords, copy environment files, or create tables. If an existing MySQL server is stopped, start it when permitted. If a prerequisite needs user action, explain the exact action and continue work that does not depend on it.
 4. Start `npm run dev` in a persistent terminal unless this project's preview is already running. Verify the actual URL responds. Keep `BETTER_AUTH_URL` matched to that origin, including the port. Avoid duplicate servers.
 5. Continue the user's requested feature. Setup alone does not complete a request to build an app.
 
@@ -23,7 +23,7 @@ Use the relevant skill below. Clients without skill discovery should open its fi
 
 ## Development database
 
-`compose.dev.yaml` runs PostgreSQL only; Next.js runs on the host. Use `npm run db:up`, `db:status`, `db:logs`, and `db:down` so private environment settings and the saved Compose project name are loaded. Fresh setup chooses a free database port, generates credentials, and stores data in a persistent named volume. `db:down` keeps that volume. Preserve `.env.local` and never run volume deletion or destructive resets to repair setup. Supplied external connections bypass Docker. See `docs/local-development.md` for the complete workflow.
+`compose.dev.yaml` is kept from the original template but is **not used** for MySQL; the app connects to your local MySQL server. Use `npm run db:up`, `db:status`, and `db:logs` to confirm it is reachable. Configure host/port/user/password/database through `MYSQL_*` values or `DATABASE_URL` in `.env.local`. Never run destructive resets to repair setup. See `docs/local-development.md` for the workflow.
 
 ## Current documentation with Context7
 
@@ -42,7 +42,7 @@ Project-scoped MCP files for Codex, Claude Code, Cursor, and VS Code are include
 - `src/app/(auth)`: signup/signin. `src/app/(protected)`: protected app screens. Route-group names do not affect URLs.
 - `src/lib/auth.ts`, `auth-client.ts`, `session.ts`: Better Auth server, browser client, and real database-backed session checks. Keep `nextCookies()` last in the plugin list.
 - `src/lib/permissions.ts`: shared access control statement and roles for the Better Auth admin plugin. Imported by both the server and browser client, so keep it free of secrets and server-only imports.
-- `src/db/schema/`, `src/db/index.ts`, `drizzle/`: PostgreSQL tables, shared node-postgres pool, committed migrations. Run on Node.js with a persistent PostgreSQL server.
+- `src/db/schema/`, `src/db/index.ts`, `drizzle/`: MySQL tables, shared mysql2 pool, committed migrations. Run on Node.js with a persistent MySQL server.
 - `src/app/api/`: thin HTTP route handlers. Use `withApiSession` from `src/lib/api.ts` for authenticated JSON endpoints.
 - `src/services/`: server-only application logic and all domain Drizzle queries. Pass the verified session user ID separately; filter ownership in SQL.
 - `src/validators/`: strict Zod input schemas and inferred types. See `docs/backend.md` and the Notes example.
@@ -54,7 +54,7 @@ Authenticate at each server data boundary: use `requireSession()` for pages/acti
 
 Authorize separately from authentication when a feature reaches past the caller's own rows. Declare the resource and actions in `src/lib/permissions.ts`, then guard with `withApiPermission(request, permissions, handler)` for APIs or `requirePermission(permissions)` for pages. Roles come from `user.role`, which signup cannot set; use `npm run role:set -- <email> <role>`. Name cross-account service functions with an `Any` suffix and call them only from a permission-guarded entrypoint. Hiding UI is never the access check. See the role section in `docs/backend.md`.
 
-Use PostgreSQL pgTable/boolean/timestamp columns and asynchronous queries. DATABASE_URL is the runtime connection. MIGRATION_DATABASE_URL optionally provides a direct migration connection. Never substitute SQLite syntax or disable TLS verification. Tests require Docker and use unique disposable PostgreSQL servers.
+Use MySQL mysqlTable/boolean/datetime columns and asynchronous queries. DATABASE_URL is the runtime connection. MIGRATION_DATABASE_URL optionally provides a direct migration connection. Never substitute SQLite syntax or disable TLS verification. Tests use a disposable MySQL database.
 
 Build application backend features with API routes calling services. Do not put domain queries in routes, pages, or components. Validate request bodies, IDs, and pagination before service calls. Require the configured Origin on cookie-authenticated mutations, including DELETE. Services contain SQL and domain logic; HTTP responses and cookie handling stay in the API layer. Reuse the Notes pattern documented in `docs/backend.md`.
 

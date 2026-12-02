@@ -1,8 +1,8 @@
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
-import { Pool } from "pg";
+import { createPool } from "mysql2/promise";
 import { assertNode, loadEnvironment, root } from "./lib.mjs";
-import { databaseUrl, databaseError } from "./postgres.mjs";
+import { databaseUrl, databaseError } from "./mysql.mjs";
 
 let failures = 0;
 async function check(label, fn) {
@@ -37,34 +37,32 @@ await check("Auth URL", () => {
       "BETTER_AUTH_URL must be an origin such as http://localhost:3000.",
     );
 });
-await check("PostgreSQL connection and authentication tables", async () => {
-  const pool = new Pool({
-    connectionString: databaseUrl(),
-    max: 1,
-    connectionTimeoutMillis: 5000,
+await check("MySQL connection and authentication tables", async () => {
+  const pool = createPool({
+    uri: databaseUrl(),
+    connectionLimit: 1,
+    connectTimeout: 5000,
   });
-  pool.on("error", () => {});
   try {
-    const result = await pool.query(
-      "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_name = ANY($1::text[])",
-      [["user", "session", "account", "verification"]],
+    const [rows] = await pool.query(
+      "SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name IN (?, ?, ?, ?)",
+      ["user", "session", "account", "verification"],
     );
-    if (result.rowCount !== 4) throw new Error("MISSING_TABLES");
-  } catch (error) {
-    if (error.message === "MISSING_TABLES")
+    if (!Array.isArray(rows) || rows.length !== 4)
       throw new Error(
         "Run npm run db:migrate to create the authentication tables.",
       );
+  } catch (error) {
+    if (error.message?.startsWith("Run npm run db:migrate")) throw error;
     throw new Error(databaseError(error));
   } finally {
-    await pool.end();
+    await pool.end().catch(() => {});
   }
 });
 await check("Project instructions and skills", () => {
   for (const path of [
     "AGENTS.md",
     "agent.md",
-    "compose.dev.yaml",
     ".agents/skills/dev-database/SKILL.md",
     ".agents/skills/build-feature/SKILL.md",
     ".agents/skills/create-variant/SKILL.md",
@@ -84,6 +82,6 @@ await check("Context7 configuration files", () => {
   }
 });
 console.log(
-  "\nContext7 is checked inside your AI editor; this command checks local configuration and PostgreSQL only.",
+  "\nContext7 is checked inside your AI editor; this command checks local configuration and MySQL only.",
 );
 process.exitCode = failures ? 1 : 0;

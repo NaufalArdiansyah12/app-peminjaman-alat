@@ -10,7 +10,7 @@ const target = resolve(parent, "app");
 const env = { ...process.env };
 for (const key of Object.keys(env)) {
   if (
-    /^(POSTGRES_|COMPOSE_|BETTER_AUTH_|STARTER_TEST_|PG)/.test(key) ||
+    /^(MYSQL_|COMPOSE_|BETTER_AUTH_|STARTER_TEST_|PG)/.test(key) ||
     [
       "DATABASE_URL",
       "MIGRATION_DATABASE_URL",

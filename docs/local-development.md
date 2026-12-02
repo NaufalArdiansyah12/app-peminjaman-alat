@@ -8,35 +8,37 @@ Open this folder in your AI editor and describe the app you want:
 
 ## What runs where
 
-`compose.dev.yaml` runs PostgreSQL 17. Next.js runs on your computer for normal development and hot reload. You need Node.js 22.12+ and Docker with Compose v2; Docker Desktop includes both the engine and Compose.
+Next.js runs on your computer for normal development and hot reload. The database is your **own local MySQL/MariaDB server** (for example XAMPP or `mysql-server`); this starter does not start a container for it. You need Node.js 22.12+ and a running MySQL server reachable on `127.0.0.1:3306`.
 
 ```sh
 npm run setup
 npm run dev
 ```
 
-Setup installs pinned dependencies, generates missing private settings in ignored `.env.local`, chooses a free database port, creates a unique Compose project and persistent volume, waits for PostgreSQL health, applies committed Drizzle migrations, and checks the result. It can be repeated without changing credentials or deleting records. If Docker is not running, the script gives a specific message; start Docker and retry.
+Setup installs pinned dependencies, generates missing private settings in ignored `.env.local`, writes the local MySQL connection settings, creates the app database if it is missing, applies committed Drizzle migrations, and checks the result. It can be repeated without changing credentials or deleting records. If MySQL is not running, the script gives a specific message; start MySQL and retry.
 
 The agent can use `npm run predev` then `npm run doctor` when dependencies already exist. `npm run dev` also runs preparation automatically. If the browser uses a different port, `BETTER_AUTH_URL` must match the actual app origin. Database and app ports are separate.
 
+## Which database
+
+By default the app database is `db_peminjaman_alat_starter`, separate from any existing `db_peminjaman_alat` data. The connection comes from `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`, `MYSQL_PASSWORD`, and `MYSQL_DB`, or from `DATABASE_URL`.
+
 ## Database commands
 
-| Command              | Result                                                                   |
-| -------------------- | ------------------------------------------------------------------------ |
-| `npm run db:up`      | Generate missing local settings and start PostgreSQL; wait until healthy |
-| `npm run db:status`  | Show this copy's running or stopped database container                   |
-| `npm run db:logs`    | Show the last 80 database log lines without following indefinitely       |
-| `npm run db:down`    | Remove this copy's container and network, keeping its data volume        |
-| `npm run db:migrate` | Apply committed migrations                                               |
-| `npm run doctor`     | Verify connection, auth tables, and project tooling files                |
+| Command              | Result                                                         |
+| -------------------- | -------------------------------------------------------------- |
+| `npm run db:up`      | Generate missing local settings and confirm MySQL is reachable |
+| `npm run db:status`  | Show the connected MySQL version and database name             |
+| `npm run db:logs`    | Explain where your MySQL server keeps its logs                 |
+| `npm run db:down`    | No-op for your own server; stop MySQL from your system instead  |
+| `npm run db:migrate` | Create the database if needed and apply committed migrations    |
+| `npm run doctor`     | Verify connection, auth tables, and project tooling files       |
 
-Use these commands instead of bare `docker compose up`: the wrappers load Next.js environment files and the saved project name. The database listens only on `127.0.0.1`, using a generated high port recorded in `.env.local`. Each fresh derivative has its own project, password, port, and volume.
+Preserve `.env.local` across restarts. Do not drop the database or delete tables to fix a password or migration error. Changing the environment password does not change an existing server account's password.
 
-Preserve `.env.local` across restarts. Do not delete the volume to fix a password or migration error. If a saved port becomes occupied, update both `POSTGRES_PORT` and the port in the managed `DATABASE_URL`, then run `db:up` again. Changing the environment password does not change an existing database role's password.
+## Existing MySQL connections
 
-## Existing PostgreSQL connections
-
-If you set `DATABASE_URL` before setup, the script keeps it and skips Docker. Use a database dedicated to your app. `MIGRATION_DATABASE_URL` is optional for a separate direct connection. The local container status/log/stop commands do not operate on external databases; use `npm run doctor` to check their connection.
+If you set `DATABASE_URL` before setup, the script keeps it. Use a database dedicated to your app. `MIGRATION_DATABASE_URL` is optional for a separate direct connection. `npm run doctor` checks the connection.
 
 ## Verify a fresh start
 
@@ -44,4 +46,4 @@ If you set `DATABASE_URL` before setup, the script keeps it and skips Docker. Us
 npm run test:setup
 ```
 
-This integration check creates a temporary source copy with no dependencies or environment file, runs setup, stores a marker, repeats setup, recreates the database container, and confirms the marker survived. It removes only its own temporary copy and generated Docker volume. Docker and package registry access are required. The main project's environment and database are never used.
+This integration check creates a temporary source copy with no dependencies or environment file and runs setup. It removes only its own temporary copy. Package registry access is required. The main project's environment and database are never used.

@@ -1,1 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#191919"/><path d="m14 25 18-10 18 10-18 10-18-10Zm0 10 18 10 18-10M14 45l18 10 18-10" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="steridaBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FF6B2C" />
+      <stop offset="100%" stop-color="#E8490C" />
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#steridaBg)" />
+  <g fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M32 14 48 23v18L32 50 16 41V23l16-9Z" />
+    <path d="M16 23l16 9 16-9" />
+    <path d="M32 32v18" />
+    <path d="M24 18.5 40 27.5" />
+  </g>
+</svg>
