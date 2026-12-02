@@ -270,6 +270,24 @@ export async function setujuiPeminjaman(
   if (pesan.startsWith("GAGAL")) {
     throw new ApiError(400, "APPROVE_FAILED", pesan);
   }
+
+  await db
+    .update(peminjaman)
+    .set({ unitBarcodes: uniqueCodes })
+    .where(eq(peminjaman.idPeminjaman, idPeminjaman));
+
+  if (uniqueCodes.length > 0) {
+    await db
+      .update(alatUnitBarcode)
+      .set({ statusUnit: "dipinjam" })
+      .where(
+        and(
+          eq(alatUnitBarcode.idAlat, loan.idAlat),
+          inArray(alatUnitBarcode.kodeBarcodeUnit, uniqueCodes),
+        ),
+      );
+  }
+
   return {
     pesan: pesan || "BERHASIL: Peminjaman diproses dan berstatus dipinjam",
   };
@@ -283,4 +301,25 @@ export async function tolakPeminjaman(
   await db.execute(
     sql`CALL sp_tolak_peminjaman(${idPeminjaman}, ${idPetugas}, ${catatan})`,
   );
+}
+
+export async function listBorrowedUnitsByPeminjaman(
+  idPeminjamanList: number[],
+): Promise<Record<number, string[]>> {
+  if (idPeminjamanList.length === 0) return {};
+  const rows = await db
+    .select({
+      idPeminjaman: peminjaman.idPeminjaman,
+      unitBarcodes: peminjaman.unitBarcodes,
+    })
+    .from(peminjaman)
+    .where(inArray(peminjaman.idPeminjaman, idPeminjamanList));
+
+  const map: Record<number, string[]> = {};
+  for (const r of rows) {
+    if (Array.isArray(r.unitBarcodes) && r.unitBarcodes.length > 0) {
+      map[r.idPeminjaman] = r.unitBarcodes;
+    }
+  }
+  return map;
 }

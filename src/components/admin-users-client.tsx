@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { StatusBadge } from "@/components/status-badge";
+import { TablePagination, paginate } from "@/components/table-pagination";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -36,6 +37,7 @@ export function AdminUsersClient({ initialUsers }: { initialUsers: UserItem[] })
   const router = useRouter();
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState<string>("all");
+  const [page, setPage] = useState(1);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<UserItem | null>(null);
   const [resetTarget, setResetTarget] = useState<UserItem | null>(null);
@@ -351,7 +353,7 @@ export function AdminUsersClient({ initialUsers }: { initialUsers: UserItem[] })
                   </td>
                 </tr>
               ) : (
-                filtered.map((u) => (
+                paginate(filtered, page).items.map((u) => (
                   <tr
                     key={u.idUser}
                     className="transition-colors hover:bg-[#FFF8F5]"
@@ -402,6 +404,11 @@ export function AdminUsersClient({ initialUsers }: { initialUsers: UserItem[] })
             </tbody>
           </table>
         </div>
+        <TablePagination
+          page={page}
+          totalItems={filtered.length}
+          onPageChange={setPage}
+        />
         <div className="border-t border-slate-100 px-4 py-3 text-xs text-slate-500">
           Menampilkan {filtered.length} dari {totalUsers} pengguna
         </div>

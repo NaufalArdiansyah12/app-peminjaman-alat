@@ -141,7 +141,8 @@ CREATE TABLE `alat` (
   `nama_alat` varchar(100) NOT NULL,
   `stok` int(11) NOT NULL DEFAULT 0,
   `kondisi` enum('baik','rusak ringan','rusak berat') NOT NULL DEFAULT 'baik',
-  `keterangan` varchar(255) DEFAULT NULL
+  `keterangan` varchar(255) DEFAULT NULL,
+  `gambar` longtext DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --

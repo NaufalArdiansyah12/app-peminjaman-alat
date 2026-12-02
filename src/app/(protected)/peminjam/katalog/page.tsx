@@ -3,6 +3,8 @@ import { PeminjamBuatPengajuanButton } from "@/components/peminjam-buat-pengajua
 import { PeminjamPengajuanModal } from "@/components/peminjam-pengajuan-modal";
 import { PeminjamPilihAlatButton } from "@/components/peminjam-pilih-alat-button";
 import { StatusBadge } from "@/components/status-badge";
+import { TablePagination } from "@/components/table-pagination";
+import { paginate } from "@/lib/pagination";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,12 +17,13 @@ import { getKuotaPinjamAktif } from "@/services/peminjaman.service";
 export default async function PeminjamKatalogPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; kategori?: string }>;
+  searchParams: Promise<{ q?: string; kategori?: string; page?: string }>;
 }) {
   const session = await requireRole(["peminjam"]);
   const sp = await searchParams;
   const q = (sp.q ?? "").trim().toLowerCase();
   const katId = sp.kategori ? Number(sp.kategori) : 0;
+  const page = Math.max(1, Number(sp.page) || 1);
 
   const [allAlat, kategoriList, kuotaAktif] = await Promise.all([
     listInventarisAlat(),
@@ -110,6 +113,7 @@ export default async function PeminjamKatalogPage({
             <thead className="border-b border-slate-200/80 bg-slate-50/80 text-center text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
               <tr>
                 <th className="px-5 py-3">Kode</th>
+                <th className="px-4 py-3">Foto</th>
                 <th className="px-4 py-3">Nama Alat</th>
                 <th className="px-4 py-3">Kategori</th>
                 <th className="px-4 py-3">Kondisi</th>
@@ -120,7 +124,7 @@ export default async function PeminjamKatalogPage({
             <tbody className="divide-y divide-slate-100">
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-5 py-12 text-center">
+                  <td colSpan={7} className="px-5 py-12 text-center">
                     <p className="text-sm font-semibold text-slate-800">
                       Alat tidak ditemukan
                     </p>
@@ -130,13 +134,27 @@ export default async function PeminjamKatalogPage({
                   </td>
                 </tr>
               ) : (
-                filtered.map((a) => (
+                paginate(filtered, page).items.map((a) => (
                   <tr
                     key={a.idAlat}
                     className="transition-colors hover:bg-[#FFF8F5]"
                   >
                     <td className="px-5 py-3.5 font-mono text-xs text-slate-500">
                       {a.kodeAlat}
+                    </td>
+                    <td className="px-4 py-3.5">
+                      {a.gambar ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={a.gambar}
+                          alt={a.namaAlat}
+                          className="h-12 w-12 rounded-lg border border-slate-200 object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-12 w-12 items-center justify-center rounded-lg border border-dashed border-slate-300 bg-slate-50 text-[10px] text-slate-400">
+                          No img
+                        </div>
+                      )}
                     </td>
                     <td className="px-4 py-3.5 font-medium text-slate-900">
                       {a.namaAlat}
@@ -171,6 +189,7 @@ export default async function PeminjamKatalogPage({
             </tbody>
           </table>
         </div>
+        <TablePagination page={page} totalItems={filtered.length} />
         <div className="border-t border-slate-100 bg-slate-50/40 px-5 py-3 text-xs text-slate-500">
           Menampilkan {filtered.length} dari {allAlat.length} alat
         </div>

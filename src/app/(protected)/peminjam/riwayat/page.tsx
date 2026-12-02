@@ -21,82 +21,73 @@ export default async function PeminjamRiwayatPage() {
         </p>
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-        <div className="flex items-center gap-2.5 border-b border-slate-100 px-5 py-4">
-          <h2 className="text-sm font-semibold text-slate-900">
-            Histori Pengembalian
-          </h2>
-          <span className="inline-flex min-w-6 items-center justify-center rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
-            {data.length}
-          </span>
+      {data.length === 0 ? (
+        <div className="rounded-xl border border-slate-200/80 bg-white px-5 py-12 text-center shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-400">
+            <History className="h-6 w-6" />
+          </div>
+          <p className="text-sm font-semibold text-slate-800">
+            Belum ada riwayat pengembalian
+          </p>
+          <p className="mt-1 text-xs text-slate-500">
+            Transaksi yang sudah selesai dikembalikan akan tercatat di sini.
+          </p>
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-slate-200/80 bg-slate-50/80 text-center text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
-              <tr>
-                <th className="px-4 py-3">#</th>
-                <th className="px-4 py-3">Alat</th>
-                <th className="px-4 py-3">Jumlah</th>
-                <th className="px-4 py-3">Rencana Kembali</th>
-                <th className="px-4 py-3">Tgl Kembali</th>
-                <th className="px-4 py-3">Kondisi</th>
-                <th className="px-4 py-3">Terlambat</th>
-                <th className="px-4 py-3">Denda</th>
-                <th className="px-5 py-3">Status Denda</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {data.length === 0 ? (
-                <tr>
-                  <td colSpan={9} className="px-5 py-12 text-center">
-                    <div className="flex flex-col items-center justify-center">
-                      <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-400">
-                        <History className="h-6 w-6" />
-                      </div>
-                      <p className="text-sm font-semibold text-slate-800">
-                        Belum ada riwayat pengembalian
-                      </p>
-                      <p className="mt-1 text-xs text-slate-500">
-                        Transaksi yang sudah selesai dikembalikan akan tercatat di sini.
-                      </p>
-                    </div>
-                  </td>
-                </tr>
-              ) : (
-                data.map((row) => (
-                  <tr
-                    key={row.idPengembalian}
-                    className="transition-colors hover:bg-[#FFF8F5]"
-                  >
-                    <td className="px-4 py-3.5 font-mono text-xs text-slate-500">
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {data.map((row) => (
+            <div
+              key={row.idPengembalian}
+              className="flex flex-col justify-between rounded-xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors hover:border-[#F95715]/40"
+            >
+              <div>
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="font-mono text-xs text-slate-400">
                       #{row.idPengembalian}
-                    </td>
-                    <td className="px-4 py-3.5 font-medium text-slate-900">
+                    </p>
+                    <h3 className="mt-0.5 font-semibold text-slate-900">
                       {row.namaAlat}
-                    </td>
-                    <td className="px-4 py-3.5">{row.jumlah}</td>
-                    <td className="px-4 py-3.5">{row.tglKembaliRencana}</td>
-                    <td className="px-4 py-3.5">{row.tglKembali}</td>
-                    <td className="px-4 py-3.5">
-                      <StatusBadge value={row.kondisiKembali} />
-                    </td>
-                    <td className="px-4 py-3.5">{row.hariTerlambat} hari</td>
-                    <td className="px-4 py-3.5 font-medium">
-                      Rp{row.denda.toLocaleString("id-ID")}
-                    </td>
-                    <td className="px-5 py-3.5">
-                      <StatusBadge value={row.statusDenda} />
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+                    </h3>
+                  </div>
+                  <StatusBadge value={row.kondisiKembali} />
+                </div>
+
+                <div className="mt-3 space-y-1.5 border-t border-slate-100 pt-3 text-xs text-slate-600">
+                  <div className="flex justify-between">
+                    <span className="text-slate-400">Jumlah</span>
+                    <span className="font-semibold text-slate-800">
+                      {row.jumlah} unit
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-400">Rencana Kembali</span>
+                    <span>{row.tglKembaliRencana}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-400">Tgl Kembali Aktual</span>
+                    <span>{row.tglKembali}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-400">Keterlambatan</span>
+                    <span>{row.hariTerlambat} hari</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs">
+                <div>
+                  <span className="text-slate-400">Denda: </span>
+                  <strong className="text-slate-900">
+                    Rp{row.denda.toLocaleString("id-ID")}
+                  </strong>
+                </div>
+                <StatusBadge value={row.statusDenda} />
+              </div>
+            </div>
+          ))}
         </div>
-        <div className="border-t border-slate-100 bg-slate-50/40 px-5 py-3 text-xs text-slate-500">
-          Menampilkan {data.length} riwayat pengembalian
-        </div>
-      </div>
+      )}
     </div>
   );
 }

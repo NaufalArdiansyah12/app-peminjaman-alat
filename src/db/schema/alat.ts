@@ -1,5 +1,6 @@
 import {
   int,
+  longtext,
   mysqlEnum,
   mysqlTable,
   varchar,
@@ -23,6 +24,7 @@ export const alat = mysqlTable("alat", {
   kondisi: mysqlEnum("kondisi", ["baik", "rusak ringan", "rusak berat"])
     .notNull()
     .default("baik"),
+  gambar: longtext("gambar"),
   keterangan: varchar("keterangan", { length: 255 }),
 });
 

@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { StatusBadge } from "@/components/status-badge";
+import { TablePagination } from "@/components/table-pagination";
+import { paginate } from "@/lib/pagination";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { requireRole } from "@/lib/session";
@@ -9,10 +11,11 @@ import { listPeminjamanAll } from "@/services/peminjaman.service";
 export default async function AdminPeminjamanPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; startDate?: string; endDate?: string }>;
+  searchParams: Promise<{ status?: string; startDate?: string; endDate?: string; page?: string }>;
 }) {
   await requireRole(["admin"]);
   const sp = await searchParams;
+  const page = Math.max(1, Number(sp.page) || 1);
   const [data, allData] = await Promise.all([
     listPeminjamanAll({
       status: sp.status,
@@ -138,7 +141,7 @@ export default async function AdminPeminjamanPage({
                   </td>
                 </tr>
               ) : (
-                data.map((row) => (
+                paginate(data, page).items.map((row) => (
                   <tr
                     key={row.idPeminjaman}
                     className="transition-colors hover:bg-[#FFF8F5]"
@@ -173,6 +176,7 @@ export default async function AdminPeminjamanPage({
             </tbody>
           </table>
         </div>
+        <TablePagination page={page} totalItems={data.length} />
         <div className="border-t border-slate-100 px-4 py-3 text-xs text-slate-500">
           Menampilkan {data.length} transaksi peminjaman
         </div>

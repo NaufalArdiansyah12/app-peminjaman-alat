@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, Coins, PackageCheck, AlertCircle } from "lucide-react";
 import { StatusBadge } from "@/components/status-badge";
+import { TablePagination, paginate } from "@/components/table-pagination";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/dialog";
 import type { PengembalianItem } from "@/services/pengembalian.service";
@@ -19,6 +20,8 @@ export function AdminPengembalianClient({
   );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [rekapPage, setRekapPage] = useState(1);
+  const [dataPage, setDataPage] = useState(1);
 
   const totalDenda = initialData.reduce((s, r) => s + r.denda, 0);
   const belumLunasTotal = initialData
@@ -156,7 +159,7 @@ export function AdminPengembalianClient({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {rekapDenda.map((r) => (
+                {paginate(rekapDenda, rekapPage).items.map((r) => (
                   <tr
                     key={r.nama}
                     className="transition-colors hover:bg-[#FFF8F5]"
@@ -175,6 +178,11 @@ export function AdminPengembalianClient({
               </tbody>
             </table>
           </div>
+          <TablePagination
+            page={rekapPage}
+            totalItems={rekapDenda.length}
+            onPageChange={setRekapPage}
+          />
           <div className="border-t border-slate-100 bg-slate-50/40 px-5 py-3 text-xs text-slate-500">
             Menampilkan {rekapDenda.length} peminjam dengan riwayat denda
           </div>
@@ -216,7 +224,7 @@ export function AdminPengembalianClient({
                   </td>
                 </tr>
               ) : (
-                initialData.map((row) => (
+                paginate(initialData, dataPage).items.map((row) => (
                   <tr
                     key={row.idPengembalian}
                     className="transition-colors hover:bg-[#FFF8F5]"
@@ -262,6 +270,11 @@ export function AdminPengembalianClient({
             </tbody>
           </table>
         </div>
+        <TablePagination
+          page={dataPage}
+          totalItems={initialData.length}
+          onPageChange={setDataPage}
+        />
         <div className="border-t border-slate-100 px-4 py-3 text-xs text-slate-500">
           Menampilkan {initialData.length} transaksi pengembalian
         </div>

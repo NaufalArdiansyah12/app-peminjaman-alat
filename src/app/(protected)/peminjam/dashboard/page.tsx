@@ -139,9 +139,9 @@ export default async function PeminjamDashboardPage() {
         </div>
       )}
 
-      {/* Table Card: Pengajuan Terbaru */}
-      <div className="overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+      {/* Card List: Pengajuan Terbaru */}
+      <div className="space-y-4">
+        <div className="flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <h2 className="text-sm font-semibold text-slate-900">
               Pengajuan Terbaru
@@ -157,52 +157,47 @@ export default async function PeminjamDashboardPage() {
             Lihat Semua →
           </Link>
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-slate-200/80 bg-slate-50/80 text-center text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
-              <tr>
-                <th className="px-4 py-3">#</th>
-                <th className="px-4 py-3">Alat</th>
-                <th className="px-4 py-3">Jumlah</th>
-                <th className="px-4 py-3">Periode Pinjam</th>
-                <th className="px-5 py-3">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {myLoans.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={5}
-                    className="px-5 py-10 text-center text-slate-500"
-                  >
-                    Anda belum memiliki riwayat pengajuan peminjaman.
-                  </td>
-                </tr>
-              ) : (
-                myLoans.slice(0, 5).map((item) => (
-                  <tr
-                    key={item.idPeminjaman}
-                    className="transition-colors hover:bg-[#FFF8F5]"
-                  >
-                    <td className="px-4 py-3.5 font-mono text-xs text-slate-500">
+
+        {myLoans.length === 0 ? (
+          <div className="rounded-xl border border-slate-200/80 bg-white px-5 py-10 text-center text-sm text-slate-500 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+            Anda belum memiliki riwayat pengajuan peminjaman.
+          </div>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {myLoans.slice(0, 6).map((item) => (
+              <div
+                key={item.idPeminjaman}
+                className="flex flex-col justify-between rounded-xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors hover:border-[#F95715]/40"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="font-mono text-[11px] text-slate-400">
                       #{item.idPeminjaman}
-                    </td>
-                    <td className="px-4 py-3.5 font-medium text-slate-900">
+                    </p>
+                    <h3 className="mt-0.5 font-semibold text-slate-900">
                       {item.namaAlat}
-                    </td>
-                    <td className="px-4 py-3.5">{item.jumlah} unit</td>
-                    <td className="px-4 py-3.5 text-slate-600">
+                    </h3>
+                  </div>
+                  <StatusBadge value={item.status} />
+                </div>
+                <div className="mt-3 space-y-1 border-t border-slate-100 pt-3 text-xs text-slate-600">
+                  <div className="flex justify-between">
+                    <span className="text-slate-400">Jumlah</span>
+                    <span className="font-semibold text-slate-800">
+                      {item.jumlah} unit
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-400">Periode</span>
+                    <span>
                       {item.tglPinjam} s.d. {item.tglKembaliRencana}
-                    </td>
-                    <td className="px-5 py-3.5 text-center">
-                      <StatusBadge value={item.status} />
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+                    </span>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

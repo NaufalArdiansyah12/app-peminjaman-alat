@@ -1,6 +1,9 @@
 import { PetugasPengembalianClient } from "@/components/petugas-pengembalian-client";
 import { requireRole } from "@/lib/session";
-import { listPeminjamanAll } from "@/services/peminjaman.service";
+import {
+  listBorrowedUnitsByPeminjaman,
+  listPeminjamanAll,
+} from "@/services/peminjaman.service";
 import { listPengembalianAll } from "@/services/pengembalian.service";
 
 export default async function PetugasPengembalianPage() {
@@ -10,10 +13,15 @@ export default async function PetugasPengembalianPage() {
     listPengembalianAll(),
   ]);
 
+  const borrowedUnitsMap = await listBorrowedUnitsByPeminjaman(
+    aktifPinjam.map((p) => p.idPeminjaman),
+  );
+
   return (
     <PetugasPengembalianClient
       aktifPinjam={aktifPinjam}
       riwayatKembali={riwayatKembali}
+      borrowedUnitsMap={borrowedUnitsMap}
     />
   );
 }

@@ -1,10 +1,19 @@
 import { AlertTriangle } from "lucide-react";
+import { TablePagination } from "@/components/table-pagination";
+import { paginate } from "@/lib/pagination";
 import { requireRole } from "@/lib/session";
 import { listPeminjamanTerlambat } from "@/services/peminjaman.service";
 
-export default async function PetugasTerlambatPage() {
+export default async function PetugasTerlambatPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string }>;
+}) {
   await requireRole(["petugas"]);
   const overdue = await listPeminjamanTerlambat();
+  const { page: pageParam } = await searchParams;
+  const page = Math.max(1, Number(pageParam) || 1);
+  const paged = paginate(overdue, page);
 
   return (
     <div className="space-y-6">
@@ -61,7 +70,7 @@ export default async function PetugasTerlambatPage() {
                   </td>
                 </tr>
               ) : (
-                overdue.map((item) => (
+                paged.items.map((item) => (
                   <tr
                     key={item.idPeminjaman}
                     className="transition-colors hover:bg-[#FFF8F5]"
@@ -90,6 +99,7 @@ export default async function PetugasTerlambatPage() {
             </tbody>
           </table>
         </div>
+        <TablePagination page={paged.page} totalItems={overdue.length} />
         <div className="border-t border-slate-100 bg-slate-50/40 px-5 py-3 text-xs text-slate-500">
           Menampilkan {overdue.length} peminjaman terlambat
         </div>

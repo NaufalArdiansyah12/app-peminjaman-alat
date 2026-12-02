@@ -1,7 +1,9 @@
 "use client";
 
+import { useState } from "react";
 import { ExportButtons } from "@/components/export-buttons";
 import { StatusBadge } from "@/components/status-badge";
+import { TablePagination, paginate } from "@/components/table-pagination";
 import type { InventarisAlatItem } from "@/services/alat.service";
 import type { LaporanPeminjamanItem } from "@/services/laporan.service";
 
@@ -14,6 +16,8 @@ export function LaporanClient({
   inventaris?: InventarisAlatItem[];
   showInventaris?: boolean;
 }) {
+  const [laporanPage, setLaporanPage] = useState(1);
+  const [inventarisPage, setInventarisPage] = useState(1);
   const laporanColumns = [
     { header: "ID", accessor: (r: LaporanPeminjamanItem) => `#${r.idPeminjaman}` },
     { header: "Peminjam", accessor: (r: LaporanPeminjamanItem) => r.peminjam },
@@ -92,7 +96,7 @@ export function LaporanClient({
                   </td>
                 </tr>
               ) : (
-                laporan.map((r) => (
+                paginate(laporan, laporanPage).items.map((r) => (
                   <tr
                     key={r.idPeminjaman}
                     className="transition-colors hover:bg-[#FFF8F5]"
@@ -122,6 +126,11 @@ export function LaporanClient({
             </tbody>
           </table>
         </div>
+        <TablePagination
+          page={laporanPage}
+          totalItems={laporan.length}
+          onPageChange={setLaporanPage}
+        />
         <div className="border-t border-slate-100 px-4 py-3 text-xs text-slate-500">
           Menampilkan {laporan.length} transaksi laporan
         </div>
@@ -159,7 +168,7 @@ export function LaporanClient({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {inventaris.map((item) => (
+                {paginate(inventaris, inventarisPage).items.map((item) => (
                   <tr
                     key={item.idAlat}
                     className="transition-colors hover:bg-[#FFF8F5]"
@@ -186,6 +195,11 @@ export function LaporanClient({
               </tbody>
             </table>
           </div>
+          <TablePagination
+            page={inventarisPage}
+            totalItems={inventaris.length}
+            onPageChange={setInventarisPage}
+          />
           <div className="border-t border-slate-100 px-4 py-3 text-xs text-slate-500">
             Menampilkan {inventaris.length} jenis alat inventaris
           </div>

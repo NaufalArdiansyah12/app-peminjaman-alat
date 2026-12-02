@@ -17,6 +17,7 @@ export interface InventarisAlatItem {
   stokTersedia: number;
   sedangDipinjam: number;
   totalAset: number;
+  gambar: string | null;
   keterangan: string | null;
   jumlahLabelUnit: number;
 }
@@ -41,6 +42,7 @@ export async function listInventarisAlat(): Promise<InventarisAlatItem[]> {
       CAST(v.stok_tersedia AS SIGNED) AS stokTersedia,
       CAST(v.sedang_dipinjam AS SIGNED) AS sedangDipinjam,
       CAST(v.total_aset AS SIGNED) AS totalAset,
+      a.gambar AS gambar,
       a.keterangan AS keterangan,
       (SELECT COUNT(*) FROM alat_unit_barcode ub WHERE ub.id_alat = v.id_alat) AS jumlahLabelUnit
     FROM v_inventaris_alat v
@@ -129,6 +131,7 @@ export async function createAlat(data: z.infer<typeof alatSchema>) {
         namaAlat: data.namaAlat,
         stok: data.stok,
         kondisi: data.kondisi,
+        gambar: data.gambar || null,
         keterangan: data.keterangan || null,
       });
       const idAlat = result.insertId;
@@ -181,6 +184,7 @@ export async function updateAlat(
         namaAlat: string;
         stok: number;
         kondisi: "baik" | "rusak ringan" | "rusak berat";
+        gambar: string | null;
         keterangan: string | null;
       } = {
         idKategori: data.idKategori,
@@ -188,6 +192,7 @@ export async function updateAlat(
         namaAlat: data.namaAlat,
         stok: data.stok,
         kondisi: data.kondisi,
+        gambar: data.gambar || null,
         keterangan: data.keterangan || null,
       };
       if (data.kodeAlat && data.kodeAlat.trim() !== "") {
@@ -234,11 +239,28 @@ export async function updateAlat(
 
 export async function deleteAlat(idAlat: number) {
   try {
+    const [activeRows] = await db.execute(sql`
+      SELECT COUNT(*) AS cnt
+      FROM peminjaman
+      WHERE id_alat = ${idAlat} AND status IN ('menunggu', 'disetujui')
+    `);
+    const activeCount = Number(
+      (activeRows as unknown as Array<{ cnt: number }>)[0]?.cnt ?? 0,
+    );
+    if (activeCount > 0) {
+      throw new ApiError(
+        409,
+        "ALAT_BORROWED",
+        "Alat tidak dapat dihapus karena sedang dipinjam atau memiliki pengajuan aktif.",
+      );
+    }
+
     const [result] = await db.delete(alat).where(eq(alat.idAlat, idAlat));
     if (result.affectedRows === 0) {
       throw new ApiError(404, "NOT_FOUND", "Alat tidak ditemukan.");
     }
   } catch (error) {
+    if (error instanceof ApiError) throw error;
     const err = error as { code?: string };
     if (err?.code === "ER_ROW_IS_REFERENCED_2") {
       throw new ApiError(

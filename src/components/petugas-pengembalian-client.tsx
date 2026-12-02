@@ -2,8 +2,10 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, RotateCcw } from "lucide-react";
+import { CheckCircle2, Printer, RotateCcw, Trash2 } from "lucide-react";
 import { StatusBadge } from "@/components/status-badge";
+import { StrukPeminjamanModal } from "@/components/struk-peminjaman-modal";
+import { TablePagination, paginate } from "@/components/table-pagination";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -29,13 +31,29 @@ function hitungPreviewDenda(
 export function PetugasPengembalianClient({
   aktifPinjam,
   riwayatKembali,
+  borrowedUnitsMap,
 }: {
   aktifPinjam: PeminjamanItem[];
   riwayatKembali: PengembalianItem[];
+  borrowedUnitsMap: Record<number, string[]>;
 }) {
   const router = useRouter();
   const today = new Date().toISOString().slice(0, 10);
   const [target, setTarget] = useState<PeminjamanItem | null>(null);
+  const [strukTarget, setStrukTarget] = useState<PeminjamanItem | null>(null);
+  const [aktifPage, setAktifPage] = useState(1);
+  const [riwayatPage, setRiwayatPage] = useState(1);
+  const [returnScanInput, setReturnScanInput] = useState("");
+  const [scannedReturnBarcodes, setScannedReturnBarcodes] = useState<string[]>(
+    [],
+  );
+  const [fallbackValidBarcodes, setFallbackValidBarcodes] = useState<string[]>(
+    [],
+  );
+  const [scanFeedback, setScanFeedback] = useState<{
+    type: "ok" | "error";
+    text: string;
+  } | null>(null);
   const [lunasiTarget, setLunasiTarget] = useState<PengembalianItem | null>(
     null,
   );
@@ -52,9 +70,76 @@ export function PetugasPengembalianClient({
     ? hitungPreviewDenda(target.tglKembaliRencana, tglKembali, target.jumlah)
     : { hari: 0, denda: 0 };
 
+  const expectedUnits = target ? (borrowedUnitsMap[target.idPeminjaman] ?? []) : [];
+
+  async function openReturnModal(item: PeminjamanItem) {
+    setError(null);
+    setTarget(item);
+    setTglKembali(today);
+    setKondisiKembali("baik");
+    setCatatan("");
+    setReturnScanInput("");
+    setScannedReturnBarcodes([]);
+    setScanFeedback(null);
+    setFallbackValidBarcodes([]);
+
+    const linked = borrowedUnitsMap[item.idPeminjaman] ?? [];
+    if (linked.length === 0) {
+      const res = await fetch(`/api/alat/${item.idAlat}/barcodes`);
+      if (res.ok) {
+        const data = await res.json();
+        const codes = (
+          (data.unitBarcodes ?? []) as Array<{ kodeBarcodeUnit: string }>
+        ).map((u) => u.kodeBarcodeUnit);
+        setFallbackValidBarcodes(codes);
+      }
+    }
+  }
+
+  function addReturnBarcode(code: string) {
+    if (!target) return;
+    const clean = code.trim();
+    if (!clean) return;
+    setError(null);
+
+    const allowedList =
+      expectedUnits.length > 0 ? expectedUnits : fallbackValidBarcodes;
+
+    if (allowedList.length > 0 && !allowedList.includes(clean)) {
+      setScanFeedback({
+        type: "error",
+        text: `Tidak sesuai! Barcode "${clean}" bukan barang yang dipinjam (${target.namaAlat}).`,
+      });
+      return;
+    }
+    if (scannedReturnBarcodes.includes(clean)) {
+      setScanFeedback({
+        type: "error",
+        text: `Barcode "${clean}" sudah di-scan sebelumnya.`,
+      });
+      return;
+    }
+    setScannedReturnBarcodes((prev) => [...prev, clean]);
+    setScanFeedback({
+      type: "ok",
+      text: `Sesuai! Barcode "${clean}" berhasil diverifikasi.`,
+    });
+    setReturnScanInput("");
+  }
+
   async function handleReturn(e: React.FormEvent) {
     e.preventDefault();
     if (!target) return;
+    if (
+      scannedReturnBarcodes.length === 0 ||
+      (expectedUnits.length > 0 &&
+        scannedReturnBarcodes.length !== expectedUnits.length)
+    ) {
+      setError(
+        "Wajib scan barcode barang terlebih dahulu sebelum melanjutkan proses pengembalian.",
+      );
+      return;
+    }
     setError(null);
     setMessage(null);
     setLoading(true);
@@ -68,6 +153,8 @@ export function PetugasPengembalianClient({
             tglKembali,
             kondisiKembali,
             catatan: catatan.trim() || null,
+            returnedBarcodes:
+              expectedUnits.length > 0 ? scannedReturnBarcodes : undefined,
           }),
         },
       );
@@ -166,7 +253,7 @@ export function PetugasPengembalianClient({
                   </td>
                 </tr>
               ) : (
-                aktifPinjam.map((item) => (
+                paginate(aktifPinjam, aktifPage).items.map((item) => (
                   <tr
                     key={item.idPeminjaman}
                     className="transition-colors hover:bg-[#FFF8F5]"
@@ -182,20 +269,25 @@ export function PetugasPengembalianClient({
                     <td className="px-4 py-3.5">{item.tglPinjam}</td>
                     <td className="px-4 py-3.5">{item.tglKembaliRencana}</td>
                     <td className="px-5 py-3.5 text-right">
-                      <Button
-                        size="sm"
-                        className="bg-[#F95715] text-white hover:bg-[#e04b0e]"
-                        onClick={() => {
-                          setError(null);
-                          setTarget(item);
-                          setTglKembali(today);
-                          setKondisiKembali("baik");
-                          setCatatan("");
-                        }}
-                      >
-                        <RotateCcw className="mr-1 h-3.5 w-3.5" />
-                        Proses Kembali
-                      </Button>
+                      <div className="inline-flex gap-1.5">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setStrukTarget(item)}
+                          title="Cetak ulang struk peminjaman"
+                        >
+                          <Printer className="mr-1 h-3.5 w-3.5" />
+                          Cetak Struk
+                        </Button>
+                        <Button
+                          size="sm"
+                          className="bg-[#F95715] text-white hover:bg-[#e04b0e]"
+                          onClick={() => openReturnModal(item)}
+                        >
+                          <RotateCcw className="mr-1 h-3.5 w-3.5" />
+                          Proses Kembali
+                        </Button>
+                      </div>
                     </td>
                   </tr>
                 ))
@@ -203,6 +295,11 @@ export function PetugasPengembalianClient({
             </tbody>
           </table>
         </div>
+        <TablePagination
+          page={aktifPage}
+          totalItems={aktifPinjam.length}
+          onPageChange={setAktifPage}
+        />
       </div>
 
       {/* Table Card: Riwayat & Pelunasan Denda */}
@@ -229,7 +326,7 @@ export function PetugasPengembalianClient({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {riwayatKembali.slice(0, 15).map((r) => (
+              {paginate(riwayatKembali, riwayatPage).items.map((r) => (
                 <tr
                   key={r.idPengembalian}
                   className="transition-colors hover:bg-[#FFF8F5]"
@@ -268,6 +365,11 @@ export function PetugasPengembalianClient({
             </tbody>
           </table>
         </div>
+        <TablePagination
+          page={riwayatPage}
+          totalItems={riwayatKembali.length}
+          onPageChange={setRiwayatPage}
+        />
       </div>
 
       {/* Modal Proses Pengembalian */}
@@ -319,6 +421,119 @@ export function PetugasPengembalianClient({
               placeholder="Keterangan kondisi / kelengkapan"
             />
           </div>
+
+          <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+            <div className="flex items-center justify-between">
+              <Label>
+                Verifikasi Scan Barcode Unit (
+                {scannedReturnBarcodes.length} /{" "}
+                {expectedUnits.length > 0 ? expectedUnits.length : target?.jumlah ?? 0}
+                )
+              </Label>
+              <span className="text-[11px] text-slate-400">
+                {expectedUnits.length > 0
+                  ? "Harus sesuai unit yang dipinjam"
+                  : "Opsional (transaksi lama tanpa data unit)"}
+              </span>
+            </div>
+            <div className="flex gap-2">
+              <Input
+                autoFocus
+                value={returnScanInput}
+                onChange={(e) => setReturnScanInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    addReturnBarcode(returnScanInput);
+                  }
+                }}
+                placeholder="Scan barcode unit yang dikembalikan..."
+              />
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => addReturnBarcode(returnScanInput)}
+              >
+                Scan
+              </Button>
+            </div>
+            {scanFeedback && (
+              <div
+                className={
+                  scanFeedback.type === "ok"
+                    ? "rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800"
+                    : "rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700"
+                }
+              >
+                {scanFeedback.text}
+              </div>
+            )}
+
+            {scannedReturnBarcodes.length > 0 && (
+              <div className="space-y-1.5 pt-1">
+                <p className="text-[11px] font-semibold text-slate-600">
+                  Barang yang sudah di-scan:
+                </p>
+                <div className="space-y-1.5">
+                  {scannedReturnBarcodes.map((code, idx) => (
+                    <div
+                      key={code}
+                      className="flex items-center justify-between rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-1.5 text-xs"
+                    >
+                      <span className="font-mono font-semibold text-emerald-900">
+                        Unit {idx + 1}: {code} · Sesuai
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setScannedReturnBarcodes((prev) =>
+                            prev.filter((c) => c !== code),
+                          )
+                        }
+                        className="text-emerald-700 hover:text-rose-600"
+                        aria-label="Hapus barcode"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {expectedUnits.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {expectedUnits.map((code) => {
+                  const ok = scannedReturnBarcodes.includes(code);
+                  return (
+                    <span
+                      key={code}
+                      className={
+                        ok
+                          ? "inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-emerald-800"
+                          : "inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-0.5 font-mono text-[11px] text-slate-500"
+                      }
+                    >
+                      {code}
+                      {ok && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setScannedReturnBarcodes((prev) =>
+                              prev.filter((c) => c !== code),
+                            )
+                          }
+                          className="text-emerald-700 hover:text-rose-600"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      )}
+                    </span>
+                  );
+                })}
+              </div>
+            )}
+          </div>
           <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 text-sm">
             <div className="flex items-center justify-between">
               <span className="text-slate-600">Keterlambatan</span>
@@ -341,7 +556,12 @@ export function PetugasPengembalianClient({
             </Button>
             <Button
               type="submit"
-              disabled={loading}
+              disabled={
+                loading ||
+                scannedReturnBarcodes.length === 0 ||
+                (expectedUnits.length > 0 &&
+                  scannedReturnBarcodes.length !== expectedUnits.length)
+              }
               className="bg-[#F95715] text-white hover:bg-[#e04b0e]"
             >
               {loading ? "Memproses..." : "Simpan Pengembalian"}
@@ -389,6 +609,26 @@ export function PetugasPengembalianClient({
           </div>
         </div>
       </Modal>
+
+      {/* Modal Cetak Ulang Struk Peminjaman */}
+      <StrukPeminjamanModal
+        data={
+          strukTarget
+            ? {
+                idPeminjaman: strukTarget.idPeminjaman,
+                namaPeminjam: strukTarget.namaPeminjam,
+                namaAlat: strukTarget.namaAlat,
+                jumlah: strukTarget.jumlah,
+                tglPinjam: strukTarget.tglPinjam,
+                tglKembaliRencana: strukTarget.tglKembaliRencana,
+                status: strukTarget.status,
+                unitBarcodes: borrowedUnitsMap[strukTarget.idPeminjaman] ?? [],
+              }
+            : null
+        }
+        onClose={() => setStrukTarget(null)}
+        allowPrint
+      />
     </div>
   );
 }

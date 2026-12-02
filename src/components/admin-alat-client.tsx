@@ -18,6 +18,7 @@ import {
 import type { KategoriItem } from "@/components/admin-kategori-client";
 import { BarcodeSvg } from "@/components/barcode-svg";
 import { StatusBadge } from "@/components/status-badge";
+import { TablePagination, paginate } from "@/components/table-pagination";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -39,6 +40,7 @@ export function AdminAlatClient({
   const router = useRouter();
   const [search, setSearch] = useState("");
   const [filterTab, setFilterTab] = useState<string>("all");
+  const [page, setPage] = useState(1);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<InventarisAlatItem | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<InventarisAlatItem | null>(
@@ -87,49 +89,25 @@ export function AdminAlatClient({
   <meta charset="utf-8" />
   <title>Label Barcode - ${labelModal.alat.namaAlat}</title>
   <style>
-    @page { size: A4; margin: 14mm; }
+    @page { size: A4; margin: 12mm; }
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-    body { margin: 0; padding: 16px; color: #0f172a; }
-    .header { margin-bottom: 18px; border-bottom: 1px solid #e2e8f0; padding-bottom: 10px; }
+    body { margin: 0; color: #0f172a; }
+    .header { margin-bottom: 14px; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px; }
     .header h1 { margin: 0; font-size: 16px; }
-    .header p { margin: 4px 0 0; font-size: 11px; color: #64748b; }
-    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+    .header p { margin: 2px 0 0; font-size: 11px; color: #64748b; }
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
     .label-card {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      border: 1.5px dashed #94a3b8;
-      border-radius: 10px;
-      padding: 16px 18px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 10px;
       text-align: center;
       break-inside: avoid;
       page-break-inside: avoid;
       background: #ffffff;
     }
-    .label-title {
-      display: block;
-      width: 100%;
-      text-align: center;
-      font-size: 12px;
-      font-weight: 600;
-      color: #ea580c;
-      margin-bottom: 4px;
-    }
-    .label-master {
-      grid-column: span 2;
-      background: #f8fafc;
-      padding: 18px 20px;
-    }
-    .label-master .label-title {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      color: #475569;
-      margin-bottom: 6px;
-    }
-    svg { max-width: 100%; height: auto; display: block; margin: 0 auto; }
+    .label-title { font-size: 11px; font-weight: 600; color: #ea580c; margin-bottom: 4px; }
+    .label-master { grid-column: span 2; background: #f8fafc; }
+    svg { max-width: 100%; height: auto; }
   </style>
 </head>
 <body>
@@ -220,8 +198,8 @@ export function AdminAlatClient({
       if (!res.ok) {
         setError(
           data?.error?.details?.[0]?.message ??
-            data?.error?.message ??
-            "Gagal menyimpan data alat.",
+          data?.error?.message ??
+          "Gagal menyimpan data alat.",
         );
         return;
       }
@@ -384,7 +362,7 @@ export function AdminAlatClient({
 
       {/* Filter pills */}
       <div className="flex flex-wrap gap-2">
-          {tabs.map((tab) => (
+        {tabs.map((tab) => (
           <button
             key={tab.key}
             type="button"
@@ -459,7 +437,7 @@ export function AdminAlatClient({
                   </td>
                 </tr>
               ) : (
-                filtered.map((a) => (
+                paginate(filtered, page).items.map((a) => (
                   <tr
                     key={a.idAlat}
                     className="transition-colors hover:bg-[#FFF8F5]"
@@ -532,6 +510,11 @@ export function AdminAlatClient({
             </tbody>
           </table>
         </div>
+        <TablePagination
+          page={page}
+          totalItems={filtered.length}
+          onPageChange={setPage}
+        />
         <div className="border-t border-slate-100 px-4 py-3 text-xs text-slate-500">
           Menampilkan {filtered.length} dari {totalJenis} alat
         </div>
@@ -570,6 +553,7 @@ export function AdminAlatClient({
           <div className="space-y-1.5">
             <Label>Barcode Pabrik (Hanya Angka)</Label>
             <Input
+              required
               inputMode="numeric"
               pattern="[0-9]*"
               minLength={2}
@@ -581,7 +565,7 @@ export function AdminAlatClient({
                   barcode: e.target.value.replace(/\D/g, ""),
                 })
               }
-              placeholder="Opsional; kosong akan memakai kode alat otomatis"
+              placeholder="Scan / ketik angka barcode, misal 1234567"
             />
           </div>
           <div className="sm:col-span-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2">
@@ -596,11 +580,6 @@ export function AdminAlatClient({
                 fontSize={12}
               />
             </div>
-            {!form.barcode && (
-              <p className="text-xs text-slate-500">
-                Kosong: database otomatis memakai kode alat sebagai barcode.
-              </p>
-            )}
           </div>
           <div className="space-y-1">
             <Label>Nama Alat</Label>

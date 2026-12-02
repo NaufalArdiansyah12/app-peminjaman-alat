@@ -11,6 +11,7 @@ import {
   CalendarDays,
   CheckSquare,
   ClipboardList,
+  Database,
   FileSpreadsheet,
   FolderKanban,
   History,
@@ -46,6 +47,7 @@ const NAV_BY_ROLE: Record<AppRole, NavItem[]> = {
     { href: "/admin/pengembalian", label: "Pengembalian", icon: PackageCheck },
     { href: "/admin/laporan", label: "Laporan", icon: FileSpreadsheet },
     { href: "/admin/log-aktivitas", label: "Log Aktivitas", icon: Activity },
+    { href: "/admin/backup", label: "Backup & Restore", icon: Database },
   ],
   petugas: [
     { href: "/petugas/dashboard", label: "Dashboard", icon: LayoutDashboard },

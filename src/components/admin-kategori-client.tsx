@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { TablePagination, paginate } from "@/components/table-pagination";
 import { cn } from "@/lib/utils";
 
 export interface KategoriItem {
@@ -34,6 +35,7 @@ export function AdminKategoriClient({
 }) {
   const router = useRouter();
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<KategoriItem | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<KategoriItem | null>(null);
@@ -298,13 +300,13 @@ export function AdminKategoriClient({
                   </td>
                 </tr>
               ) : (
-                filtered.map((k, index) => (
+                paginate(filtered, page).items.map((k, index) => (
                   <tr
                     key={k.idKategori}
                     className="transition-colors hover:bg-[#FFF8F5]"
                   >
                     <td className="hidden px-5 py-3.5 text-xs font-medium text-slate-400 sm:table-cell">
-                      {String(index + 1).padStart(2, "0")}
+                      {String((paginate(filtered, page).page - 1) * 10 + index + 1).padStart(2, "0")}
                     </td>
                     <td className="px-4 py-3.5 sm:px-5">
                       <div className="flex items-center gap-3">
@@ -381,6 +383,12 @@ export function AdminKategoriClient({
             </tbody>
           </table>
         </div>
+
+        <TablePagination
+          page={page}
+          totalItems={filtered.length}
+          onPageChange={setPage}
+        />
 
         {/* Table Footer */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/40 px-5 py-3 text-xs text-slate-500">

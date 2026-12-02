@@ -1,4 +1,6 @@
 import { Search } from "lucide-react";
+import { TablePagination } from "@/components/table-pagination";
+import { paginate } from "@/lib/pagination";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { requireRole } from "@/lib/session";
@@ -7,10 +9,11 @@ import { listLogAktivitas } from "@/services/laporan.service";
 export default async function AdminLogAktivitasPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; startDate?: string; endDate?: string }>;
+  searchParams: Promise<{ q?: string; startDate?: string; endDate?: string; page?: string }>;
 }) {
   await requireRole(["admin"]);
   const sp = await searchParams;
+  const page = Math.max(1, Number(sp.page) || 1);
   const logs = await listLogAktivitas({
     q: sp.q,
     startDate: sp.startDate,
@@ -96,7 +99,7 @@ export default async function AdminLogAktivitasPage({
                   </td>
                 </tr>
               ) : (
-                logs.map((log) => (
+                paginate(logs, page).items.map((log) => (
                   <tr
                     key={log.idLog}
                     className="transition-colors hover:bg-[#FFF8F5]"
@@ -128,6 +131,7 @@ export default async function AdminLogAktivitasPage({
             </tbody>
           </table>
         </div>
+        <TablePagination page={page} totalItems={logs.length} />
         <div className="border-t border-slate-100 px-4 py-3 text-xs text-slate-500">
           Menampilkan {logs.length} log aktivitas
         </div>

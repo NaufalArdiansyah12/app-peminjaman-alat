@@ -3,6 +3,7 @@ import {
   date,
   datetime,
   int,
+  json,
   mysqlEnum,
   mysqlTable,
   varchar,
@@ -43,6 +44,7 @@ export const peminjaman = mysqlTable("peminjaman", {
     .notNull()
     .default("menunggu"),
   catatan: varchar("catatan", { length: 255 }),
+  unitBarcodes: json("unit_barcodes").$type<string[]>(),
 });
 
 export type PeminjamanRow = typeof peminjaman.$inferSelect;

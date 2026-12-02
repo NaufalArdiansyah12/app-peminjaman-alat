@@ -31,6 +31,7 @@ export const prosesPengembalianSchema = z.object({
     .regex(/^\d{4}-\d{2}-\d{2}$/, "Format tanggal kembali tidak valid."),
   kondisiKembali: z.enum(["baik", "rusak ringan", "rusak berat"]),
   catatan: z.string().trim().max(255).optional().nullable(),
+  returnedBarcodes: z.array(z.string().trim().min(1)).optional(),
 });
 
 export const setujuiPeminjamanSchema = z.object({

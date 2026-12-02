@@ -1,6 +1,8 @@
 import { Search } from "lucide-react";
 import { BarcodeSvg } from "@/components/barcode-svg";
 import { StatusBadge } from "@/components/status-badge";
+import { TablePagination } from "@/components/table-pagination";
+import { paginate } from "@/lib/pagination";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { requireRole } from "@/lib/session";
@@ -9,11 +11,12 @@ import { listInventarisAlat } from "@/services/alat.service";
 export default async function PetugasInventarisPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; page?: string }>;
 }) {
   await requireRole(["petugas"]);
   const sp = await searchParams;
   const q = (sp.q ?? "").trim().toLowerCase();
+  const page = Math.max(1, Number(sp.page) || 1);
   const all = await listInventarisAlat();
   const filtered = q
     ? all.filter(
@@ -69,19 +72,20 @@ export default async function PetugasInventarisPage({
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-slate-200/80 bg-slate-50/80 text-center text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+            <thead className="border-b border-slate-200/80 bg-slate-50/80 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
               <tr>
                 <th className="px-5 py-3">Kode / Barcode</th>
+                <th className="px-4 py-3">Gambar</th>
                 <th className="px-4 py-3">Nama Alat</th>
                 <th className="px-4 py-3">Kategori</th>
-                <th className="px-4 py-3">Kondisi</th>
-                <th className="px-4 py-3">Tersedia</th>
-                <th className="px-4 py-3">Dipinjam</th>
-                <th className="px-5 py-3">Total Aset</th>
+                <th className="px-4 py-3 text-center">Kondisi</th>
+                <th className="px-4 py-3 text-center">Tersedia</th>
+                <th className="px-4 py-3 text-center">Dipinjam</th>
+                <th className="px-5 py-3 text-center">Total Aset</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {filtered.map((a) => (
+              {paginate(filtered, page).items.map((a) => (
                 <tr
                   key={a.idAlat}
                   className="transition-colors hover:bg-[#FFF8F5]"
@@ -97,22 +101,36 @@ export default async function PetugasInventarisPage({
                       fontSize={9}
                     />
                   </td>
-                  <td className="px-4 py-3.5 font-medium text-slate-900">
+                  <td className="px-4 py-3.5 align-middle">
+                    {a.gambar ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={a.gambar}
+                        alt={a.namaAlat}
+                        className="h-12 w-12 rounded-lg border border-slate-200 object-cover shadow-xs"
+                      />
+                    ) : (
+                      <div className="flex h-12 w-12 items-center justify-center rounded-lg border border-dashed border-slate-300 bg-slate-50 text-[10px] font-medium text-slate-400">
+                        No img
+                      </div>
+                    )}
+                  </td>
+                  <td className="px-4 py-3.5 align-middle font-medium text-slate-900">
                     {a.namaAlat}
                   </td>
-                  <td className="px-4 py-3.5 text-slate-600">
+                  <td className="px-4 py-3.5 align-middle text-slate-600">
                     {a.namaKategori}
                   </td>
-                  <td className="px-4 py-3.5">
+                  <td className="px-4 py-3.5 text-center align-middle">
                     <StatusBadge value={a.kondisi} />
                   </td>
-                  <td className="px-4 py-3.5 font-semibold text-slate-900">
+                  <td className="px-4 py-3.5 text-center align-middle font-semibold text-slate-900 tabular-nums">
                     {a.stokTersedia}
                   </td>
-                  <td className="px-4 py-3.5 font-medium text-blue-600">
+                  <td className="px-4 py-3.5 text-center align-middle font-medium text-blue-600 tabular-nums">
                     {a.sedangDipinjam}
                   </td>
-                  <td className="px-5 py-3.5 font-semibold text-slate-900">
+                  <td className="px-5 py-3.5 text-center align-middle font-semibold text-slate-900 tabular-nums">
                     {a.totalAset}
                   </td>
                 </tr>
@@ -120,6 +138,7 @@ export default async function PetugasInventarisPage({
             </tbody>
           </table>
         </div>
+        <TablePagination page={page} totalItems={filtered.length} />
         <div className="border-t border-slate-100 bg-slate-50/40 px-5 py-3 text-xs text-slate-500">
           Menampilkan {filtered.length} dari {all.length} alat
         </div>

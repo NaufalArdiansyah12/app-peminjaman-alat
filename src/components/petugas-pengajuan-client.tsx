@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import JsBarcode from "jsbarcode";
 import {
   Barcode,
   Calendar,
@@ -15,6 +16,8 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { BarcodeSvg } from "@/components/barcode-svg";
+import { TablePagination, paginate } from "@/components/table-pagination";
 import { Modal } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -74,11 +77,35 @@ function escapeHtml(value: string): string {
     .replace(/'/g, "&#39;");
 }
 
-function buildStrukHtml(struk: StrukPeminjaman): string {
+function buildBarcodeSvg(value: string): string {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  try {
+    JsBarcode(svg, value.trim(), {
+      format: "CODE128",
+      lineColor: "#111827",
+      background: "#ffffff",
+      width: 1,
+      height: 30,
+      displayValue: true,
+      fontSize: 9,
+      margin: 2,
+    });
+    return svg.outerHTML;
+  } catch {
+    return "";
+  }
+}
+
+function buildStrukHtml(struk: StrukPeminjaman, barcodeSvgs: string[]): string {
   const barisUnit = struk.unitBarcodes
     .map(
-      (kode, idx) =>
-        `<div class="row"><span>Unit ${idx + 1}</span><span class="mono">${escapeHtml(kode)}</span></div>`,
+      (kode, idx) => `<div class="barcode-item">
+        <div class="unit">Unit ${idx + 1}</div>
+        ${
+          barcodeSvgs[idx] ??
+          `<div class="mono" style="text-align:center">${escapeHtml(kode)}</div>`
+        }
+      </div>`,
     )
     .join("");
 
@@ -95,17 +122,18 @@ function buildStrukHtml(struk: StrukPeminjaman): string {
 <head>
   <meta charset="utf-8" />
   <title>Struk Peminjaman #${struk.idPeminjaman}</title>
+  <style id="page-size">@page { size: 80mm 200mm; margin: 0; }</style>
   <style>
-    @page { size: 80mm auto; margin: 4mm; }
     * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; background: #ffffff; }
     body {
-      width: 72mm;
-      margin: 0 auto;
+      width: 80mm;
       color: #111827;
       font-family: "Courier New", Courier, monospace;
       font-size: 10px;
       line-height: 1.5;
     }
+    .struk { padding: 5mm 7mm 8mm; }
     .center { text-align: center; }
     .brand { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; }
     .sub { margin: 1px 0 0; font-size: 9px; color: #4b5563; }
@@ -124,6 +152,14 @@ function buildStrukHtml(struk: StrukPeminjaman): string {
     .value { font-weight: 600; text-align: right; }
     .muted { font-size: 9px; color: #6b7280; }
     .mono { font-family: "Courier New", Courier, monospace; }
+    .barcode-item {
+      margin: 5px 0 7px;
+      page-break-inside: avoid;
+      break-inside: avoid;
+      text-align: center;
+    }
+    .barcode-item .unit { margin-bottom: 1px; font-size: 9px; color: #6b7280; }
+    .barcode-item svg { display: block; max-width: 100%; height: auto; margin: 0 auto; }
     .hr { margin: 7px 0; border-top: 1px dashed #9ca3af; }
     .total { font-size: 11px; font-weight: 700; }
     .note { margin-top: 3px; font-size: 9px; color: #6b7280; }
@@ -131,6 +167,7 @@ function buildStrukHtml(struk: StrukPeminjaman): string {
   </style>
 </head>
 <body>
+  <div class="struk" id="struk">
   <div class="center">
     <p class="brand">PEMINJAMAN ALAT STERIDA</p>
     <p class="sub">SMK PGRI 2 Ponorogo</p>
@@ -178,6 +215,7 @@ function buildStrukHtml(struk: StrukPeminjaman): string {
     <div>Barang wajib dikembalikan sesuai tanggal di atas.</div>
     <div>Terima kasih telah meminjam di Sterida.</div>
   </div>
+  </div>
 </body>
 </html>`;
 }
@@ -198,12 +236,18 @@ export function PetugasPengajuanClient({
 }) {
   const router = useRouter();
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
   const [processTarget, setProcessTarget] = useState<PeminjamanItem | null>(
     null,
   );
   const [availableUnits, setAvailableUnits] = useState<AvailableUnit[]>([]);
   const [scanInput, setScanInput] = useState("");
   const [scannedBarcodes, setScannedBarcodes] = useState<string[]>([]);
+  const [strukData, setStrukData] = useState<{
+    item: PeminjamanItem;
+    barcodes: string[];
+  } | null>(null);
+  const strukRef = useRef<HTMLDivElement>(null);
   const [rejectTarget, setRejectTarget] = useState<PeminjamanItem | null>(null);
   const [strukTarget, setStrukTarget] = useState<StrukPeminjaman | null>(null);
   const [catatan, setCatatan] = useState("");
@@ -318,12 +362,14 @@ export function PetugasPengajuanClient({
   function handlePrintStruk() {
     if (!strukTarget) return;
 
+    const barcodeSvgs = strukTarget.unitBarcodes.map(buildBarcodeSvg);
+
     const iframe = document.createElement("iframe");
     iframe.style.position = "fixed";
-    iframe.style.right = "0";
-    iframe.style.bottom = "0";
-    iframe.style.width = "0";
-    iframe.style.height = "0";
+    iframe.style.left = "-10000px";
+    iframe.style.top = "0";
+    iframe.style.width = "80mm";
+    iframe.style.height = "600px";
     iframe.style.border = "0";
     document.body.appendChild(iframe);
 
@@ -334,10 +380,19 @@ export function PetugasPengajuanClient({
     }
 
     doc.open();
-    doc.write(buildStrukHtml(strukTarget));
+    doc.write(buildStrukHtml(strukTarget, barcodeSvgs));
     doc.close();
 
-    iframe.onload = () => {
+    // Hitung tinggi struk supaya kertas tidak menyisakan halaman kosong.
+    const strukEl = doc.getElementById("struk");
+    const tinggiPx = strukEl?.getBoundingClientRect().height ?? 0;
+    const tinggiMm = tinggiPx > 0 ? Math.ceil((tinggiPx * 25.4) / 96) + 2 : 120;
+    const pageStyle = doc.getElementById("page-size");
+    if (pageStyle) {
+      pageStyle.textContent = `@page { size: 80mm ${tinggiMm}mm; margin: 0; }`;
+    }
+
+    requestAnimationFrame(() => {
       iframe.contentWindow?.focus();
       iframe.contentWindow?.print();
       setTimeout(() => {
@@ -345,7 +400,7 @@ export function PetugasPengajuanClient({
           document.body.removeChild(iframe);
         }
       }, 1000);
-    };
+    });
   }
 
   async function handleReject(e: React.FormEvent) {
@@ -402,7 +457,8 @@ export function PetugasPengajuanClient({
           Antrean Pengajuan Peminjaman
         </h1>
         <p className="mt-1 text-sm text-slate-500">
-          Proses pengajuan dengan scan barcode labeling unit barang sebelum disetujui.
+          Proses pengajuan dengan scan barcode labeling unit barang sebelum
+          disetujui.
         </p>
       </div>
 
@@ -480,7 +536,7 @@ export function PetugasPengajuanClient({
                   </td>
                 </tr>
               ) : (
-                filtered.map((item) => (
+                paginate(filtered, page).items.map((item) => (
                   <tr
                     key={item.idPeminjaman}
                     className="transition-colors hover:bg-[#FFF8F5]"
@@ -532,6 +588,11 @@ export function PetugasPengajuanClient({
             </tbody>
           </table>
         </div>
+        <TablePagination
+          page={page}
+          totalItems={filtered.length}
+          onPageChange={setPage}
+        />
         <div className="border-t border-slate-100 bg-slate-50/40 px-5 py-3 text-xs text-slate-500">
           Menampilkan {filtered.length} pengajuan menunggu
         </div>
@@ -712,6 +773,183 @@ export function PetugasPengajuanClient({
         )}
       </Modal>
 
+      {/* Modal Cetak Struk Peminjaman */}
+      <Modal
+        open={Boolean(strukTarget)}
+        onClose={() => setStrukTarget(null)}
+        title={`Struk Peminjaman #${strukTarget?.idPeminjaman ?? ""}`}
+        description="Peminjaman berhasil diproses. Periksa struk lalu cetak untuk diserahkan ke peminjam."
+        maxWidth="max-w-md"
+      >
+        {strukTarget && (
+          <div className="space-y-4">
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+              Barang sudah diserahkan dan status peminjaman berubah menjadi{" "}
+              <strong>Dipinjam</strong>.
+            </div>
+
+            {/* Pratinjau struk */}
+            <div className="max-h-[46vh] overflow-y-auto rounded-lg bg-slate-100 p-3">
+              <div className="mx-auto w-full max-w-[300px] rounded-md bg-white p-4 font-mono text-[11px] leading-relaxed text-slate-800 shadow-sm">
+                <div className="text-center">
+                  <p className="text-xs font-bold tracking-wide">
+                    PEMINJAMAN ALAT STERIDA
+                  </p>
+                  <p className="text-[10px] text-slate-500">
+                    SMK PGRI 2 Ponorogo
+                  </p>
+                  <p className="my-2 border-y border-dashed border-slate-300 py-1 text-[10px] font-semibold tracking-widest">
+                    STRUK PEMINJAMAN
+                  </p>
+                </div>
+
+                <div className="space-y-0.5">
+                  <div className="flex justify-between gap-3">
+                    <span className="text-slate-500">No. Transaksi</span>
+                    <span className="font-semibold">
+                      #{strukTarget.idPeminjaman}
+                    </span>
+                  </div>
+                  <div className="flex justify-between gap-3">
+                    <span className="text-slate-500">Tanggal Proses</span>
+                    <span className="text-right font-semibold">
+                      {strukTarget.dicetakPada}
+                    </span>
+                  </div>
+                  <div className="flex justify-between gap-3">
+                    <span className="text-slate-500">Petugas</span>
+                    <span className="text-right font-semibold">
+                      {strukTarget.namaPetugas}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="my-2 border-t border-dashed border-slate-300" />
+
+                <div className="space-y-0.5">
+                  <div className="flex justify-between gap-3">
+                    <span className="text-slate-500">Peminjam</span>
+                    <span className="text-right font-semibold">
+                      {strukTarget.namaPeminjam}
+                    </span>
+                  </div>
+                  <p className="text-[10px] text-slate-500">
+                    {strukTarget.emailPeminjam}
+                  </p>
+                  {strukTarget.noTelpPeminjam && (
+                    <p className="text-[10px] text-slate-500">
+                      Telp: {strukTarget.noTelpPeminjam}
+                    </p>
+                  )}
+                </div>
+
+                <div className="my-2 border-t border-dashed border-slate-300" />
+
+                <div className="space-y-0.5">
+                  <div className="flex justify-between gap-3">
+                    <span className="text-slate-500">Alat</span>
+                    <span className="text-right font-semibold">
+                      {strukTarget.namaAlat}
+                    </span>
+                  </div>
+                  <div className="flex justify-between gap-3">
+                    <span className="text-slate-500">Kode / Kategori</span>
+                    <span className="text-right font-semibold">
+                      {strukTarget.kodeAlat} · {strukTarget.namaKategori}
+                    </span>
+                  </div>
+                  <div className="flex justify-between gap-3 text-xs font-bold">
+                    <span>Jumlah</span>
+                    <span>{strukTarget.jumlah} unit</span>
+                  </div>
+                </div>
+
+                <div className="my-2 border-t border-dashed border-slate-300" />
+
+                <div>
+                  <p className="text-slate-500">Barcode Unit:</p>
+                  <div className="mt-1 space-y-2">
+                    {strukTarget.unitBarcodes.map((kode, idx) => (
+                      <div
+                        key={kode}
+                        className="rounded border border-dashed border-slate-300 px-2 py-1.5 text-center"
+                      >
+                        <p className="mb-0.5 text-[9px] text-slate-500">
+                          Unit {idx + 1}
+                        </p>
+                        <BarcodeSvg
+                          value={kode}
+                          height={30}
+                          width={1}
+                          fontSize={9}
+                          className="mx-auto max-w-full"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="my-2 border-t border-dashed border-slate-300" />
+
+                <div className="space-y-0.5">
+                  <div className="flex justify-between gap-3">
+                    <span className="text-slate-500">Tanggal Pinjam</span>
+                    <span className="text-right font-semibold">
+                      {formatTanggalIndo(strukTarget.tglPinjam)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between gap-3">
+                    <span className="text-slate-500">Kembali Sebelum</span>
+                    <span className="text-right font-semibold">
+                      {formatTanggalIndo(strukTarget.tglKembaliRencana)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between gap-3">
+                    <span className="text-slate-500">Durasi</span>
+                    <span className="font-semibold">
+                      {strukTarget.durasiHari} hari
+                    </span>
+                  </div>
+                  <p className="text-[10px] text-slate-500">
+                    Denda keterlambatan Rp2.000 / unit / hari.
+                  </p>
+                </div>
+
+                <div className="mt-2 border-t border-dashed border-slate-300 pt-2 text-center text-[10px] text-slate-500">
+                  <p>Barang wajib dikembalikan sesuai tanggal di atas.</p>
+                  <p>Terima kasih telah meminjam di Sterida.</p>
+                </div>
+              </div>
+            </div>
+
+            <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-relaxed text-amber-800">
+              <strong>Auto cut:</strong> aktifkan opsi{" "}
+              <strong>Cut after printing</strong> pada{" "}
+              <strong>Printer Properties → Preferences</strong> driver Epson
+              agar kertas otomatis terpotong setelah struk selesai dicetak.
+            </div>
+
+            <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setStrukTarget(null)}
+              >
+                Selesai
+              </Button>
+              <Button
+                type="button"
+                onClick={handlePrintStruk}
+                className="bg-[#F95715] text-white hover:bg-[#e04b0e]"
+              >
+                <Printer className="mr-1.5 h-4 w-4" />
+                Cetak Struk
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
       {/* Modal Tolak Pengajuan */}
       <Modal
         open={Boolean(rejectTarget)}
@@ -749,6 +987,98 @@ export function PetugasPengajuanClient({
             </Button>
           </div>
         </form>
+      </Modal>
+
+      {/* Modal Cetak Struk Peminjaman */}
+      <Modal
+        open={Boolean(strukData)}
+        onClose={() => setStrukData(null)}
+        title={`Struk Peminjaman #${strukData?.item.idPeminjaman ?? ""}`}
+        description="Cetak struk ini sebagai bukti peminjaman dan gunakan barcodenya saat pengembalian."
+        maxWidth="max-w-md"
+      >
+        {strukData && (
+          <div className="space-y-4">
+            <div
+              ref={strukRef}
+              className="box rounded-xl border border-slate-200 bg-slate-50/70 p-4"
+            >
+              <div className="center text-center">
+                <p className="title text-sm font-bold text-slate-900">
+                  STRUK PEMINJAMAN ALAT STERIDA
+                </p>
+                <p className="sub text-[11px] text-slate-500">
+                  SMK PGRI 2 Ponorogo · Transaksi #{strukData.item.idPeminjaman}
+                </p>
+                <div className="my-2 flex justify-center rounded-lg border border-slate-200 bg-white p-2">
+                  <BarcodeSvg
+                    value={`PINJAM-${strukData.item.idPeminjaman}`}
+                    height={38}
+                    width={1.5}
+                    fontSize={11}
+                  />
+                </div>
+              </div>
+
+              <div className="mt-3 space-y-1.5 text-xs">
+                <div className="row flex justify-between border-b border-dashed border-slate-200 py-1">
+                  <span className="text-slate-500">Peminjam</span>
+                  <span className="font-semibold text-slate-900">
+                    {strukData.item.namaPeminjam}
+                  </span>
+                </div>
+                <div className="row flex justify-between border-b border-dashed border-slate-200 py-1">
+                  <span className="text-slate-500">Alat</span>
+                  <span className="font-semibold text-slate-900">
+                    {strukData.item.namaAlat} ({strukData.item.jumlah} unit)
+                  </span>
+                </div>
+                <div className="row flex justify-between border-b border-dashed border-slate-200 py-1">
+                  <span className="text-slate-500">Tgl Pinjam</span>
+                  <span>{strukData.item.tglPinjam}</span>
+                </div>
+                <div className="row flex justify-between border-b border-dashed border-slate-200 py-1">
+                  <span className="text-slate-500">Rencana Kembali</span>
+                  <span>{strukData.item.tglKembaliRencana}</span>
+                </div>
+              </div>
+
+              <div className="units mt-3">
+                <p className="text-[11px] font-semibold text-slate-600">
+                  Barcode Unit Dipinjam:
+                </p>
+                <div className="mt-1 flex flex-wrap gap-1.5">
+                  {strukData.barcodes.map((b) => (
+                    <span
+                      key={b}
+                      className="unit-pill rounded-md border border-slate-200 bg-white px-2 py-0.5 font-mono text-[11px] text-slate-800"
+                    >
+                      {b}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setStrukData(null)}
+              >
+                Tutup
+              </Button>
+              <Button
+                type="button"
+                onClick={handlePrintStruk}
+                className="bg-[#F95715] text-white hover:bg-[#e04b0e]"
+              >
+                <Printer className="mr-1.5 h-4 w-4" />
+                Cetak Struk
+              </Button>
+            </div>
+          </div>
+        )}
       </Modal>
     </div>
   );

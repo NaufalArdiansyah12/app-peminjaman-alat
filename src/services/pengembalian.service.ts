@@ -4,7 +4,7 @@ import { db } from "@/db";
 import {
   alatUnitBarcode,
   logAktivitas,
-  peminjamanUnit,
+  peminjaman,
   pengembalian,
 } from "@/db/schema";
 import { ApiError } from "@/lib/api";
@@ -36,6 +36,38 @@ export async function prosesPengembalian(
   idPetugas: number,
   data: z.infer<typeof prosesPengembalianSchema>,
 ) {
+  const [loan] = await db
+    .select({ unitBarcodes: peminjaman.unitBarcodes })
+    .from(peminjaman)
+    .where(eq(peminjaman.idPeminjaman, idPeminjaman))
+    .limit(1);
+
+  const linkedBarcodes = Array.isArray(loan?.unitBarcodes)
+    ? loan.unitBarcodes
+    : [];
+
+  if (linkedBarcodes.length > 0) {
+    const expectedSet = new Set(linkedBarcodes);
+    const scannedSet = new Set(
+      (data.returnedBarcodes ?? []).map((b) => b.trim()).filter(Boolean),
+    );
+    const mismatch = Array.from(scannedSet).filter((b) => !expectedSet.has(b));
+    if (mismatch.length > 0) {
+      throw new ApiError(
+        400,
+        "BARCODE_MISMATCH",
+        `Barcode tidak sesuai dengan barang yang dipinjam: ${mismatch.join(", ")}`,
+      );
+    }
+    if (scannedSet.size !== expectedSet.size) {
+      throw new ApiError(
+        400,
+        "BARCODE_INCOMPLETE",
+        `Wajib scan seluruh ${expectedSet.size} barcode unit yang dipinjam sebelum menyimpan pengembalian.`,
+      );
+    }
+  }
+
   const [rows] = await db.execute(
     sql`CALL sp_proses_pengembalian(${idPeminjaman}, ${idPetugas}, ${data.tglKembali}, ${data.kondisiKembali}, ${data.catatan || null})`,
   );
@@ -45,21 +77,11 @@ export async function prosesPengembalian(
     throw new ApiError(400, "RETURN_FAILED", pesan);
   }
 
-  const linkedUnits = await db
-    .select({ idUnit: peminjamanUnit.idUnit })
-    .from(peminjamanUnit)
-    .where(eq(peminjamanUnit.idPeminjaman, idPeminjaman));
-
-  if (linkedUnits.length > 0) {
+  if (linkedBarcodes.length > 0) {
     await db
       .update(alatUnitBarcode)
       .set({ statusUnit: "tersedia" })
-      .where(
-        inArray(
-          alatUnitBarcode.idUnit,
-          linkedUnits.map((u) => u.idUnit),
-        ),
-      );
+      .where(inArray(alatUnitBarcode.kodeBarcodeUnit, linkedBarcodes));
   }
 
   return { pesan: pesan || "BERHASIL: Pengembalian diproses" };
